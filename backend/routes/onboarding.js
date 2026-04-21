@@ -1,5 +1,6 @@
 const router = require('express').Router();
 const Onboarding = require('../models/Onboarding');
+require('../models/User'); // needed for populate
 const { auth, role } = require('../middleware/auth');
 
 router.get('/', auth, async (req, res) => {
@@ -11,14 +12,16 @@ router.get('/', auth, async (req, res) => {
 router.post('/', auth, role('Admin', 'Manager'), async (req, res) => {
   try {
     const record = await Onboarding.create(req.body);
-    res.status(201).json(record);
+    const populated = await Onboarding.findById(record._id).populate('employee', 'name email');
+    res.status(201).json(populated);
   } catch (err) {
     res.status(400).json({ message: err.message });
   }
 });
 
 router.put('/:id', auth, role('Admin', 'Manager'), async (req, res) => {
-  const record = await Onboarding.findByIdAndUpdate(req.params.id, req.body, { new: true });
+  const record = await Onboarding.findByIdAndUpdate(req.params.id, req.body, { new: true })
+    .populate('employee', 'name email');
   res.json(record);
 });
 
@@ -27,7 +30,8 @@ router.put('/:id/task/:taskId', auth, async (req, res) => {
   const task = record.tasks.id(req.params.taskId);
   if (task) task.completed = req.body.completed;
   await record.save();
-  res.json(record);
+  const populated = await Onboarding.findById(record._id).populate('employee', 'name email');
+  res.json(populated);
 });
 
 module.exports = router;

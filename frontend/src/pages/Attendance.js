@@ -3,12 +3,15 @@ import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import PageHeader from '../components/PageHeader';
 import { tableStyles as ts } from '../components/styles';
+import { useToast } from '../context/ToastContext';
+import { ArrowRightEndOnRectangleIcon, ArrowLeftEndOnRectangleIcon, CheckCircleIcon } from '@heroicons/react/24/outline';
 
 const statusColors = { Present: ['#dcfce7','#16a34a'], Absent: ['#fee2e2','#dc2626'], Late: ['#fef9c3','#ca8a04'], 'Half-day': ['#e0f2fe','#0284c7'] };
 const cols = '2fr 1.5fr 1fr 1fr 1fr';
 
 export default function Attendance() {
   const { user } = useAuth();
+  const toast = useToast();
   const [records, setRecords] = useState([]);
   const [todayRecord, setTodayRecord] = useState(null);
   const [time, setTime] = useState(new Date());
@@ -22,7 +25,10 @@ export default function Attendance() {
     api.get('/attendance').then(r => {
       setRecords(r.data);
       const today = new Date().toDateString();
-      const rec = r.data.find(a => a.employee?._id === user?.id && new Date(a.date).toDateString() === today);
+      const rec = r.data.find(a => {
+        const empId = a.employee?._id || a.employee;
+        return String(empId) === String(user?.id) && new Date(a.date).toDateString() === today;
+      });
       setTodayRecord(rec || null);
     });
   }, [user]);
@@ -31,12 +37,14 @@ export default function Attendance() {
     const res = await api.post('/attendance/checkin');
     setTodayRecord(res.data);
     setRecords([res.data, ...records]);
+    toast('Checked in successfully');
   };
 
   const checkOut = async () => {
     const res = await api.put('/attendance/checkout');
     setTodayRecord(res.data);
     setRecords(records.map(r => r._id === res.data._id ? res.data : r));
+    toast('Checked out successfully');
   };
 
   const fmt = dt => dt ? new Date(dt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '—';
@@ -76,19 +84,19 @@ export default function Attendance() {
         <div style={s.checkRight}>
           {!todayRecord && (
             <button style={s.checkInBtn} onClick={checkIn}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/><polyline points="10 17 15 12 10 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><line x1="15" y1="12" x2="3" y2="12" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg>
+              <ArrowRightEndOnRectangleIcon style={{ width: 20, height: 20 }} />
               Check In
             </button>
           )}
           {todayRecord && !todayRecord.checkOut && (
             <button style={s.checkOutBtn} onClick={checkOut}>
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/><polyline points="16 17 21 12 16 7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/><line x1="21" y1="12" x2="9" y2="12" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg>
+              <ArrowLeftEndOnRectangleIcon style={{ width: 20, height: 20 }} />
               Check Out
             </button>
           )}
           {todayRecord?.checkOut && (
             <div style={s.doneTag}>
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none"><polyline points="20 6 9 17 4 12" stroke="#16a34a" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
+              <CheckCircleIcon style={{ width: 16, height: 16 }} />
               Done for today
             </div>
           )}
@@ -148,3 +156,5 @@ const s = {
   },
   doneTag: { display: 'flex', alignItems: 'center', gap: 8, fontSize: 14, color: '#86efac', fontWeight: 600 },
 };
+
+

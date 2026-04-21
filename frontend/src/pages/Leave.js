@@ -4,17 +4,21 @@ import { useAuth } from '../context/AuthContext';
 import Modal from '../components/Modal';
 import PageHeader from '../components/PageHeader';
 import { formStyles as fs, tableStyles as ts } from '../components/styles';
+import { useToast } from '../context/ToastContext';
+import { CheckIcon, XMarkIcon } from '@heroicons/react/24/outline';
 
 const empty = { type: 'Annual', startDate: '', endDate: '', reason: '' };
 const statusColors = { Pending: ['#fef9c3','#ca8a04'], Approved: ['#dcfce7','#16a34a'], Rejected: ['#fee2e2','#dc2626'] };
 const typeColors = { Annual: '#6366f1', Sick: '#ef4444', Unpaid: '#64748b', Maternity: '#ec4899', Paternity: '#3b82f6' };
-const cols = '1.8fr 1fr 1fr 1fr 2fr 1fr 1fr';
+const colsAdmin = '1.8fr 1fr 1fr 1fr 2fr 1fr 1fr';
+const colsEmployee = '1.8fr 1fr 1fr 1fr 2fr 1fr';
 
 export default function Leave() {
   const { user } = useAuth();
   const [leaves, setLeaves] = useState([]);
   const [modal, setModal] = useState(false);
   const [form, setForm] = useState(empty);
+  const toast = useToast();
   const canReview = user?.role === 'Admin' || user?.role === 'Manager';
 
   useEffect(() => { api.get('/leave').then(r => setLeaves(r.data)); }, []);
@@ -24,26 +28,28 @@ export default function Leave() {
     const res = await api.post('/leave', form);
     setLeaves([res.data, ...leaves]);
     setModal(false); setForm(empty);
+    toast('Leave request submitted');
   };
 
   const updateStatus = async (id, status) => {
     const res = await api.put(`/leave/${id}/status`, { status });
     setLeaves(leaves.map(l => l._id === id ? res.data : l));
+    toast(`Leave ${status.toLowerCase()}`, status === 'Approved' ? 'success' : 'error');
   };
 
   const days = (a, b) => Math.max(1, Math.round((new Date(b) - new Date(a)) / 86400000) + 1);
 
   return (
     <div>
-      <PageHeader title="Leave Requests" subtitle="Manage time-off requests" onAdd={() => setModal(true)} addLabel="+ Request Leave" />
+      <PageHeader title="Leave Requests" subtitle="Manage time-off requests" onAdd={() => setModal(true)} addLabel="Request Leave" />
 
       <div style={ts.wrap}>
-        <div style={{ ...ts.thead, gridTemplateColumns: cols }}>
+        <div style={{ ...ts.thead, gridTemplateColumns: canReview ? colsAdmin : colsEmployee }}>
           <span>Employee</span><span>Type</span><span>From</span><span>To</span><span>Reason</span><span>Status</span>{canReview && <span>Actions</span>}
         </div>
         {leaves.length === 0 && <div style={ts.empty}>No leave requests found.</div>}
         {leaves.map(l => (
-          <div key={l._id} style={{ ...ts.row, gridTemplateColumns: cols }}>
+          <div key={l._id} style={{ ...ts.row, gridTemplateColumns: canReview ? colsAdmin : colsEmployee }}>
             <span style={ts.empCell}>
               <div style={ts.avatar}>{l.employee?.name?.[0]?.toUpperCase() || '?'}</div>
               <div>
@@ -59,12 +65,8 @@ export default function Leave() {
             {canReview && (
               <span style={{ display: 'flex', gap: 6 }}>
                 {l.status === 'Pending' && <>
-                  <button style={s.approveBtn} onClick={() => updateStatus(l._id, 'Approved')} title="Approve">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><polyline points="20 6 9 17 4 12" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
-                  </button>
-                  <button style={s.rejectBtn} onClick={() => updateStatus(l._id, 'Rejected')} title="Reject">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><line x1="18" y1="6" x2="6" y2="18" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"/><line x1="6" y1="6" x2="18" y2="18" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"/></svg>
-                  </button>
+                  <button style={s.approveBtn} onClick={() => updateStatus(l._id, 'Approved')} title="Approve"><CheckIcon style={{ width: 14, height: 14 }} /></button>
+                  <button style={s.rejectBtn} onClick={() => updateStatus(l._id, 'Rejected')} title="Reject"><XMarkIcon style={{ width: 14, height: 14 }} /></button>
                 </>}
               </span>
             )}
@@ -101,3 +103,5 @@ const s = {
   approveBtn: { width: 30, height: 30, background: '#dcfce7', color: '#16a34a', border: 'none', borderRadius: 7, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
   rejectBtn: { width: 30, height: 30, background: '#fee2e2', color: '#dc2626', border: 'none', borderRadius: 7, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' },
 };
+
+

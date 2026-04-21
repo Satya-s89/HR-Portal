@@ -4,12 +4,13 @@ import { useAuth } from '../context/AuthContext';
 import Modal from '../components/Modal';
 import PageHeader from '../components/PageHeader';
 import { formStyles as fs } from '../components/styles';
+import { useToast } from '../context/ToastContext';
+import { MagnifyingGlassIcon, PencilSquareIcon, TrashIcon, UsersIcon } from '@heroicons/react/24/outline';
 
 const empty = { name: '', email: '', password: '', role: 'Employee', department: '', position: '', phone: '', status: 'Active' };
-const roleColors = { Admin: ['#ede9fe','#7c3aed'], Manager: ['#dbeafe','#1d4ed8'], Employee: ['#f0fdf4','#15803d'] };
-const statusColors = { Active: ['#dcfce7','#16a34a'], Inactive: ['#fee2e2','#dc2626'], Onboarding: ['#fef9c3','#ca8a04'] };
-
-const avatarColors = ['#6366f1','#8b5cf6','#ec4899','#f59e0b','#10b981','#3b82f6','#ef4444','#14b8a6'];
+const roleColors = { Admin: ['#f3f4f6','#111827'], Manager: ['#dbeafe','#000000'], Employee: ['#f0fdf4','#15803d'] };
+const statusColors = { Active: ['#f3f4f6','#111827'], Inactive: ['#fdeaea','#E05252'], Onboarding: ['#fef9c3','#ca8a04'] };
+const avatarColors = ['#111827','#374151','#000000','#F5A623','#E05252','#000000','#4CAF82','#000000'];
 const getColor = name => avatarColors[(name?.charCodeAt(0) || 0) % avatarColors.length];
 
 export default function Employees() {
@@ -20,6 +21,7 @@ export default function Employees() {
   const [editing, setEditing] = useState(null);
   const [search, setSearch] = useState('');
 
+  const toast = useToast();
   const canManage = user?.role === 'Admin' || user?.role === 'Manager';
 
   useEffect(() => { api.get('/employees').then(r => setEmployees(r.data)); }, []);
@@ -29,12 +31,16 @@ export default function Employees() {
 
   const handleSubmit = async e => {
     e.preventDefault();
+    const payload = { ...form };
+    if (editing && !payload.password) delete payload.password;
     if (editing) {
-      const res = await api.put(`/employees/${editing}`, form);
+      const res = await api.put(`/employees/${editing}`, payload);
       setEmployees(employees.map(e => e._id === editing ? res.data : e));
+      toast('Employee updated');
     } else {
-      const res = await api.post('/employees', form);
+      const res = await api.post('/employees', payload);
       setEmployees([...employees, res.data]);
+      toast('Employee created');
     }
     setModal(false);
   };
@@ -43,6 +49,7 @@ export default function Employees() {
     if (!window.confirm('Delete this employee?')) return;
     await api.delete(`/employees/${id}`);
     setEmployees(employees.filter(e => e._id !== id));
+    toast('Employee deleted', 'info');
   };
 
   const filtered = employees.filter(e =>
@@ -53,14 +60,11 @@ export default function Employees() {
 
   return (
     <div>
-      <PageHeader title="Employees" subtitle={`${employees.length} total members`} onAdd={openAdd} canAdd={user?.role === 'Admin'} addLabel="+ Add Employee" />
+      <PageHeader title="Employees" subtitle={`${employees.length} total members`} onAdd={openAdd} canAdd={user?.role === 'Admin'} addLabel="Add Employee" />
 
       <div style={s.searchBar}>
         <div style={s.searchWrap}>
-          <svg style={s.searchIcon} width="16" height="16" viewBox="0 0 24 24" fill="none">
-            <circle cx="11" cy="11" r="8" stroke="#94a3b8" strokeWidth="2"/>
-            <line x1="21" y1="21" x2="16.65" y2="16.65" stroke="#94a3b8" strokeWidth="2" strokeLinecap="round"/>
-          </svg>
+          <MagnifyingGlassIcon style={s.searchIcon} />
           <input style={s.search} placeholder="Search by name, email, department..." value={search} onChange={e => setSearch(e.target.value)} />
         </div>
         <div style={s.count}>{filtered.length} result{filtered.length !== 1 ? 's' : ''}</div>
@@ -83,10 +87,14 @@ export default function Employees() {
               <span style={{ ...s.statusBadge, background: statusColors[emp.status]?.[0], color: statusColors[emp.status]?.[1] }}>{emp.status}</span>
               {canManage && (
                 <div style={s.actions}>
-                  <button style={s.editBtn} onClick={() => openEdit(emp)}>Edit</button>
-                  {user?.role === 'Admin' && <button style={s.delBtn} onClick={() => handleDelete(emp._id)}>
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><polyline points="3 6 5 6 21 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/><path d="M19 6l-1 14H6L5 6" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/><path d="M10 11v6M14 11v6" stroke="currentColor" strokeWidth="2" strokeLinecap="round"/></svg>
-                  </button>}
+                  <button style={s.editBtn} onClick={() => openEdit(emp)}>
+                    <PencilSquareIcon style={{ width: 13, height: 13 }} /> Edit
+                  </button>
+                  {user?.role === 'Admin' && (
+                    <button style={s.delBtn} onClick={() => handleDelete(emp._id)}>
+                      <TrashIcon style={{ width: 14, height: 14 }} />
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -96,9 +104,7 @@ export default function Employees() {
 
       {filtered.length === 0 && (
         <div style={s.empty}>
-          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" style={{ margin: '0 auto 12px', display: 'block', opacity: 0.3 }}>
-            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" stroke="#64748b" strokeWidth="1.5"/><circle cx="9" cy="7" r="4" stroke="#64748b" strokeWidth="1.5"/>
-          </svg>
+          <UsersIcon style={{ width: 48, height: 48, margin: '0 auto 12px', display: 'block', opacity: 0.25, color: '#111827' }} />
           No employees found.
         </div>
       )}
@@ -128,7 +134,7 @@ export default function Employees() {
               <div style={fs.field}>
                 <label style={fs.label}>Status</label>
                 <select style={fs.input} value={form.status} onChange={e => setForm({ ...form, status: e.target.value })}>
-                  {['Active', 'Inactive', 'Onboarding'].map(s => <option key={s}>{s}</option>)}
+                  {['Active', 'Inactive', 'Onboarding'].map(st => <option key={st}>{st}</option>)}
                 </select>
               </div>
             </div>
@@ -143,24 +149,25 @@ export default function Employees() {
 const s = {
   searchBar: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20, gap: 12 },
   searchWrap: { position: 'relative', flex: 1, maxWidth: 400 },
-  searchIcon: { position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' },
-  search: { width: '100%', padding: '11px 14px 11px 42px', border: '1.5px solid #e2e8f0', borderRadius: 10, fontSize: 14, background: '#fff', boxSizing: 'border-box', fontFamily: 'Inter, sans-serif' },
-  count: { fontSize: 13, color: '#94a3b8', fontWeight: 500, whiteSpace: 'nowrap' },
+  searchIcon: { position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none', width: 16, height: 16, color: '#9ca3af' },
+  search: { width: '100%', padding: '11px 14px 11px 42px', border: '1.5px solid #eaecf0', borderRadius: 10, fontSize: 14, background: '#fff', boxSizing: 'border-box', fontFamily: 'Inter, sans-serif' },
+  count: { fontSize: 13, color: '#9ca3af', fontWeight: 500, whiteSpace: 'nowrap' },
   grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 16 },
-  card: { background: '#fff', borderRadius: 14, padding: 20, border: '1px solid #f1f5f9', boxShadow: '0 1px 3px rgba(0,0,0,0.06)', transition: 'box-shadow 0.2s, transform 0.2s' },
+  card: { background: '#fff', borderRadius: 14, padding: 20, border: '1px solid #eaecf0', boxShadow: '0 2px 8px rgba(124,92,191,0.07)', transition: 'box-shadow 0.2s' },
   cardTop: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 14 },
   avatar: { width: 52, height: 52, borderRadius: 13, color: '#fff', fontSize: 20, fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' },
   roleBadge: { padding: '4px 10px', borderRadius: 20, fontSize: 11, fontWeight: 700 },
-  name: { fontSize: 16, fontWeight: 700, color: '#0f172a', marginBottom: 3, letterSpacing: '-0.2px' },
-  position: { fontSize: 13, color: '#6366f1', fontWeight: 600, marginBottom: 2 },
-  dept: { fontSize: 13, color: '#64748b', marginBottom: 12 },
-  divider: { height: 1, background: '#f1f5f9', marginBottom: 12 },
-  email: { fontSize: 12, color: '#64748b', marginBottom: 2 },
-  phone: { fontSize: 12, color: '#94a3b8' },
+  name: { fontSize: 15, fontWeight: 700, color: '#1a1d2e', marginBottom: 3, fontFamily: 'Inter, sans-serif' },
+  position: { fontSize: 13, color: '#111827', fontWeight: 600, marginBottom: 2 },
+  dept: { fontSize: 13, color: '#6b7280', marginBottom: 12 },
+  divider: { height: 1, background: '#f3f4f6', marginBottom: 12 },
+  email: { fontSize: 12, color: '#6b7280', marginBottom: 2 },
+  phone: { fontSize: 12, color: '#9ca3af' },
   cardBottom: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 14 },
   statusBadge: { padding: '4px 10px', borderRadius: 20, fontSize: 11, fontWeight: 700 },
   actions: { display: 'flex', gap: 6 },
-  editBtn: { padding: '6px 14px', background: '#f8fafc', border: '1.5px solid #e2e8f0', borderRadius: 8, cursor: 'pointer', fontSize: 12, fontWeight: 600, color: '#374151' },
-  delBtn: { width: 32, height: 32, background: '#fef2f2', border: 'none', borderRadius: 8, cursor: 'pointer', color: '#ef4444', display: 'flex', alignItems: 'center', justifyContent: 'center' },
-  empty: { textAlign: 'center', padding: '60px 24px', color: '#94a3b8', fontSize: 14 },
+  editBtn: { padding: '6px 12px', background: '#F5F6FA', border: '1.5px solid #eaecf0', borderRadius: 8, cursor: 'pointer', fontSize: 12, fontWeight: 600, color: '#6b7280', display: 'flex', alignItems: 'center', gap: 4 },
+  delBtn: { width: 32, height: 32, background: '#fdeaea', border: 'none', borderRadius: 8, cursor: 'pointer', color: '#E05252', display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  empty: { textAlign: 'center', padding: '60px 24px', color: '#9ca3af', fontSize: 14 },
 };
+

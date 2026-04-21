@@ -1,5 +1,6 @@
 const router = require('express').Router();
 const Recruitment = require('../models/Recruitment');
+require('../models/User');
 const { auth, role } = require('../middleware/auth');
 
 router.get('/', auth, async (req, res) => {

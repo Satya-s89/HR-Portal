@@ -1,5 +1,6 @@
 const router = require('express').Router();
 const Performance = require('../models/Performance');
+require('../models/User');
 const { auth, role } = require('../middleware/auth');
 
 router.get('/', auth, async (req, res) => {

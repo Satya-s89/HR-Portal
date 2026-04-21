@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { ToastProvider } from './context/ToastContext';
 import Login from './pages/Login';
 import Layout from './components/Layout';
 import Dashboard from './pages/Dashboard';
@@ -10,6 +11,7 @@ import Payroll from './pages/Payroll';
 import Onboarding from './pages/Onboarding';
 import Performance from './pages/Performance';
 import Recruitment from './pages/Recruitment';
+import Profile from './pages/Profile';
 
 function PrivateRoute({ children }) {
   const { user, loading } = useAuth();
@@ -20,6 +22,7 @@ function PrivateRoute({ children }) {
 export default function App() {
   return (
     <AuthProvider>
+      <ToastProvider>
       <BrowserRouter>
         <Routes>
           <Route path="/login" element={<Login />} />
@@ -32,9 +35,13 @@ export default function App() {
             <Route path="onboarding" element={<Onboarding />} />
             <Route path="performance" element={<Performance />} />
             <Route path="recruitment" element={<Recruitment />} />
+            <Route path="profile" element={<Profile />} />
           </Route>
         </Routes>
       </BrowserRouter>
+      </ToastProvider>
     </AuthProvider>
   );
 }
+
+
